@@ -1,0 +1,9 @@
+# Build output
+build/
+scheduler
+
+# Object files (anywhere)
+**/*.o
+
+# macOS
+.DS_Store
