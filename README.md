@@ -2,7 +2,7 @@
 
 **ICS 433 – Operating Systems | Project Phase 2 | Group 4**
 
-A CPU scheduling simulator written in C that reads a workload file and simulates four classic scheduling algorithms. For each algorithm it produces an ASCII Gantt chart, a per-process metrics table, and a summary of overall performance statistics.
+A CPU scheduling simulator written in C that reads a workload file and simulates six classic scheduling algorithms. For each algorithm it produces an ASCII Gantt chart, a per-process metrics table, and a summary of overall performance statistics.
 
 ---
 
@@ -21,33 +21,41 @@ A CPU scheduling simulator written in C that reads a workload file and simulates
 
 ```
 Scheduling_Simulator/
-├── main.c                   Entry point
-├── Makefile                 Build system
-├── workload.txt             Sample input file
-├── include/                 All header files
-│   ├── types.h              Shared structs (Process, GanttEntry) and constants
-│   ├── globals.h            Extern declarations for shared global state
-│   ├── input.h              Input module interface
-│   ├── simulation.h         Simulation module interface
-│   ├── schedulers.h         Scheduler module interface
-│   ├── metrics.h            Metrics module interface
-│   └── output.h             Output module interface
+├── main.c                          Entry point
+├── Makefile                        Build system
+├── workload.txt                    Mixed workload (I/O + CPU)
+├── workload2.txt                   CPU-intensive workload (no I/O)
+├── workload3.txt                   I/O-intensive workload
+├── include/                        All header files
+│   ├── types.h                     Shared structs (Process, GanttEntry) and constants
+│   ├── globals.h                   Extern declarations for shared global state
+│   ├── input.h                     Input module interface
+│   ├── simulation.h                Simulation helpers + run_with_io engine
+│   ├── event_engine.h              Min-heap event queue for event-driven simulation
+│   ├── schedulers.h                Scheduler module interface
+│   ├── metrics.h                   Metrics module interface
+│   ├── output.h                    Output module interface
+│   └── csv.h                       CSV export interface
 ├── src/
 │   ├── core/
-│   │   ├── globals.c        Global variable definitions (process table, Gantt array)
-│   │   └── simulation.c     Simulation helpers: reset, gantt_add, do_ctx_switch
+│   │   ├── globals.c               Global variable definitions
+│   │   ├── simulation.c            Simulation helpers + run_with_io engine
+│   │   └── event_engine.c          Min-heap event queue implementation
 │   ├── input/
-│   │   └── input.c          Reads and parses the workload file
+│   │   └── input.c                 Reads and parses the workload file
 │   ├── schedulers/
-│   │   ├── fcfs.c           First Come First Served
-│   │   ├── sjf.c            Shortest Job First (non-preemptive)
-│   │   ├── round_robin.c    Round Robin
-│   │   └── priority.c       Priority Scheduling (non-preemptive)
+│   │   ├── fcfs.c                  First Come First Served
+│   │   ├── sjf.c                   Shortest Job First (non-preemptive)
+│   │   ├── round_robin.c           Round Robin
+│   │   ├── priority.c              Priority Scheduling (non-preemptive, with aging)
+│   │   ├── priority_preemptive.c   Priority Scheduling (preemptive)
+│   │   └── mlfq.c                  Multi-Level Feedback Queue
 │   ├── metrics/
-│   │   └── metrics.c        Computes avg wait, turnaround, CPU utilization, etc.
+│   │   └── metrics.c               Computes avg wait, turnaround, CPU utilization, etc.
 │   └── output/
-│       └── output.c         Prints the Gantt chart and results table
-└── build/                   Compiled object files (auto-generated, do not edit)
+│       ├── output.c                Prints the Gantt chart and results table
+│       └── csv.c                   CSV export implementation
+└── build/                          Compiled object files (auto-generated, do not edit)
 ```
 
 ---
@@ -64,15 +72,37 @@ Scheduling_Simulator/
 # Build
 make
 
-# Run with the default workload file
+# Run with the default workload file (runs ALL algorithms)
 make run
-
-# Run with a custom workload file
-./scheduler my_workload.txt
 
 # Remove compiled files
 make clean
 ```
+
+---
+
+## CLI Usage
+
+```bash
+# Run all algorithms (default)
+./scheduler --algo=ALL --input=workload.txt
+
+# Run a specific algorithm
+./scheduler --algo=FCFS --input=workload.txt
+./scheduler --algo=SJF --input=workload.txt
+./scheduler --algo=RR --quantum=3 --input=workload.txt
+./scheduler --algo=PRIORITY --input=workload.txt
+./scheduler --algo=PRIORITY_P --input=workload.txt   # preemptive
+./scheduler --algo=MLFQ --input=workload.txt
+
+# Export results to CSV
+./scheduler --algo=ALL --input=workload.txt --csv=results.csv
+
+# Override quantum on command line
+./scheduler --algo=RR --quantum=2 --input=workload3.txt
+```
+
+If no `--algo` flag is given, all algorithms run. If no `--input` flag is given, `workload.txt` is used.
 
 ---
 
@@ -82,33 +112,36 @@ Each line is either a directive or a process entry. Lines starting with `#` are 
 
 ```
 # directives
-quantum         <N>    # time slice for Round Robin (default: 1)
+quantum         <N>    # time slice for Round Robin and MLFQ (default: 1)
 context_switch  <N>    # overhead added on every process switch (default: 0)
 
-# processes: PID  ArrivalTime  BurstTime  Priority
-P1   0   8   3
-P2   1   4   1
-P3   2   9   2
+# processes: PID  ArrivalTime  CPUBurst  IOBurst  Priority
+P1   0   7   3   2
+P2   2   5   0   1    # IOBurst=0 means no I/O
 ```
 
-- **PID** — process name (up to 9 characters)
-- **ArrivalTime** — time unit when the process enters the ready queue
-- **BurstTime** — total CPU time the process needs
-- **Priority** — lower number means higher priority (used by Priority Scheduling only)
+| Field | Description |
+|---|---|
+| PID | Process name (up to 9 characters) |
+| ArrivalTime | Time unit when the process enters the ready queue |
+| CPUBurst | Total CPU time the process needs |
+| IOBurst | I/O time after CPU burst completes (0 = no I/O) |
+| Priority | Lower number means higher priority (used by Priority Scheduling) |
 
-### Example (`workload.txt`)
+**Backward compatibility:** 4-field format (`PID Arrival CPU Priority`) is still supported — `IOBurst` defaults to 0.
 
-```
-# CPU Scheduling Simulator - Sample Workload
-quantum 3
-context_switch 1
+### I/O Semantics
+- A process performs I/O **once** after completing its CPU burst (if `IOBurst > 0`).
+- Turnaround time = `completion_time - arrival_time` (includes I/O time).
+- Waiting time = time spent in the READY state only (I/O time does not count).
 
-P1  0  8  3
-P2  1  4  1
-P3  2  9  2
-P4  3  5  4
-P5  4  2  5
-```
+### Sample Workload Files
+
+**`workload.txt`** — mixed: 5 processes, some with I/O, quantum=3, ctx_switch=1
+
+**`workload2.txt`** — CPU-intensive: 6 processes, no I/O, quantum=4, ctx_switch=1
+
+**`workload3.txt`** — I/O-intensive: 5 processes, all with I/O, quantum=2, ctx_switch=1
 
 ---
 
@@ -121,12 +154,57 @@ Processes run in the order they arrive. No preemption. Simple but can cause long
 Among all processes that have arrived, the one with the shortest burst time is selected next. Ties are broken by arrival time. Minimizes average waiting time but requires knowing burst times in advance.
 
 ### 3. Round Robin
-Each process gets a fixed time slice (`quantum`). If it does not finish within the slice it goes back to the end of the ready queue. Fair to all processes and gives good response times, at the cost of more context switches.
+Each process gets a fixed time slice (`quantum`). If it does not finish within the slice it goes back to the end of the ready queue. Fair to all processes and gives good response times, at the cost of more context switches. The quantum can be overridden with `--quantum=N`.
 
-### 4. Priority Scheduling (Non-Preemptive)
-Among all arrived processes, the one with the lowest priority number runs to completion. Ties are broken by arrival time. Can cause starvation for low-priority processes.
+### 4. Priority Scheduling (Non-Preemptive, with Aging)
+Among all arrived processes, the one with the lowest priority number runs to completion. Ties are broken by arrival time.
 
-> All algorithms share the same input so their results can be compared directly.
+**Aging**: every 10 time units a process has waited in the ready queue, its effective priority number decreases by 1 (i.e., its priority increases). This prevents starvation of low-priority processes. The effective priority resets when the process gets CPU.
+
+### 5. Priority Scheduling (Preemptive)
+Same as non-preemptive priority, but when a new process with a lower priority number arrives it immediately preempts the currently running process. The preempted process returns to the ready queue with its remaining burst time preserved. Supports I/O: a process performing I/O does not hold the CPU.
+
+### 6. MLFQ – Multi-Level Feedback Queue
+Three-level queue with the following rules:
+
+| Queue | Quantum | Description |
+|---|---|---|
+| Q0 | 2 | Highest priority (new processes enter here) |
+| Q1 | 4 | Medium priority |
+| Q2 | FCFS | Lowest priority (run to completion) |
+
+- A new process enters **Queue 0**.
+- If a process uses its **full quantum** in queue N, it is demoted to queue N+1.
+- If a process completes I/O and returns to the ready state, it is **boosted back to Queue 0**.
+- The scheduler always runs the highest non-empty queue.
+- Context switch overhead is applied on every process switch.
+
+---
+
+## Event-Driven Engine
+
+An internal min-heap event queue (`src/core/event_engine.c`) powers the `run_with_io()` simulation function. It handles four event types:
+
+| Event | Meaning |
+|---|---|
+| `EVENT_ARRIVAL` | Process enters the ready queue |
+| `EVENT_CPU_BURST_END` | Process finishes its CPU burst |
+| `EVENT_IO_END` | Process finishes its I/O operation |
+| `EVENT_TIMER_EXPIRED` | Round Robin quantum expired |
+
+The engine is available for use by any scheduler that needs I/O-aware event-driven simulation.
+
+---
+
+## CSV Export
+
+When `--csv=<filename>` is specified, the simulator writes results to a CSV file after each algorithm run:
+
+```
+Algorithm,PID,Arrival,Burst,IOBurst,Waiting,Turnaround,Response,AvgWait,AvgTurnaround,AvgResponse,CPUUtil,Throughput,ContextSwitches
+```
+
+The file is created/overwritten at startup (header written once), and each algorithm appends its rows.
 
 ---
 
@@ -137,10 +215,10 @@ For each algorithm the simulator prints:
 **1. ASCII Gantt Chart** — shows which process (or `CS` for context switch, `IDLE` for idle CPU) occupied the CPU at each time unit.
 
 ```
-  +------+------+------+------+------+------+------+------+------+
-  |  P1  |  CS  |  P2  |  CS  |  P3  |  CS  |  P4  |  CS  |  P5  |
-  +------+------+------+------+------+------+------+------+------+
-  0      8      9      13     14     23     24     29     30     32
+  +------+------+------+------+------+
+  |  P1  |  CS  |  P2  |  CS  |  P3  |
+  +------+------+------+------+------+
+  0      7      8      13     14     17
 ```
 
 **2. Per-Process Table**
@@ -149,8 +227,8 @@ For each algorithm the simulator prints:
 |---|---|
 | Arrival | Time the process entered the ready queue |
 | Burst | Total CPU time required |
-| Waiting | Time spent waiting in the ready queue |
-| Turnaround | Total time from arrival to completion |
+| Waiting | Time spent waiting in the ready queue (excludes I/O time) |
+| Turnaround | Total time from arrival to completion (includes I/O time) |
 | Response | Time from arrival to first CPU access |
 
 **3. Summary Statistics**
@@ -168,9 +246,10 @@ For each algorithm the simulator prints:
 
 ## Constraints and Assumptions
 
-- The input file must follow the format described above; malformed lines are silently skipped.
-- Burst times are treated as exact and known in advance (simplified simulation).
-- Context switch overhead is a fixed value applied on every process switch; no overhead is added when transitioning from idle to a process.
-- SJF and Priority are non-preemptive — a running process always finishes its burst.
-- Lower priority number = higher priority in Priority Scheduling.
-- Round Robin enqueues newly arrived processes after the current slice completes, before re-enqueueing the running process.
+- Malformed input lines are silently skipped.
+- Burst times are exact and known in advance (simplified simulation).
+- Context switch overhead is applied on every process switch; no overhead on transitions from idle.
+- I/O is performed at most once per process (after its CPU burst).
+- Lower priority number = higher priority in all Priority-based algorithms.
+- Round Robin enqueues newly arrived processes after the current slice completes.
+- MLFQ uses the `quantum` directive only for its own internal quantums (Q0=2, Q1=4); the directive value affects the RR algorithm, not MLFQ.

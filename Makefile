@@ -6,13 +6,17 @@ BUILD   = build
 SRCS    = main.c \
           src/core/globals.c \
           src/core/simulation.c \
+          src/core/event_engine.c \
           src/input/input.c \
           src/schedulers/fcfs.c \
           src/schedulers/sjf.c \
           src/schedulers/round_robin.c \
           src/schedulers/priority.c \
+          src/schedulers/priority_preemptive.c \
+          src/schedulers/mlfq.c \
           src/metrics/metrics.c \
-          src/output/output.c
+          src/output/output.c \
+          src/output/csv.c
 
 OBJS    = $(addprefix $(BUILD)/, $(notdir $(SRCS:.c=.o)))
 

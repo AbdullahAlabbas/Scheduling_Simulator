@@ -8,9 +8,11 @@
 
 typedef struct {
     char pid[10];
-    int  arrival, burst, priority;
+    int  arrival, burst, io_burst, priority;
     /* computed per algorithm run */
     int  remaining, waiting, turnaround, response, completion, finished;
+    int  age;           /* aging counter for priority starvation */
+    int  ready_since;   /* timestamp when process entered ready queue */
 } Process;
 
 typedef struct {

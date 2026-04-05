@@ -4,6 +4,7 @@
 #include "output.h"
 #include "globals.h"
 #include "metrics.h"
+#include "csv.h"
 
 void print_gantt(void)
 {
@@ -102,4 +103,8 @@ void print_results(const char *algo_name)
     printf("  CPU Utilization:           %.2f%%\n",         m.cpu_utilization);
     printf("  Throughput:                %.4f proc/unit\n", m.throughput);
     printf("  Context Switches:          %d\n\n",           m.context_switches);
+
+    /* CSV export if requested */
+    if (csv_output[0] != '\0')
+        csv_append_result(csv_output, algo_name);
 }

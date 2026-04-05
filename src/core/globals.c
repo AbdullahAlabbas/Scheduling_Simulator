@@ -7,3 +7,5 @@ int        ctx_overhead = 0;
 
 GanttEntry gantt[MAX_GANTT];
 int        g_cnt        = 0;
+
+char csv_output[256]    = "";

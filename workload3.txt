@@ -1,0 +1,10 @@
+# I/O-intensive workload
+quantum 2
+context_switch 1
+
+# PID  Arrival  CPU  IO  Priority
+P1     0        3    5   2
+P2     1        2    4   1
+P3     2        4    6   3
+P4     3        2    3   2
+P5     5        3    5   4

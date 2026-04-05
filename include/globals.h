@@ -13,4 +13,7 @@ extern int        ctx_overhead; /* context-switch cost   */
 extern GanttEntry gantt[];
 extern int        g_cnt;        /* number of gantt entries */
 
+/* CSV export path (empty string = no CSV) */
+extern char csv_output[256];
+
 #endif /* GLOBALS_H */

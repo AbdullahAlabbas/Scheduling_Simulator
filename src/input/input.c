@@ -32,13 +32,24 @@ void read_input(const char *filename)
         /* process line */
         if (n >= MAX_PROC) continue;
         char pid[10];
-        int  arr, burst, prio;
-        if (sscanf(p, "%9s %d %d %d", pid, &arr, &burst, &prio) == 4) {
+        int  arr, burst, io, prio;
+        int  fields = sscanf(p, "%9s %d %d %d %d", pid, &arr, &burst, &io, &prio);
+        if (fields == 5) {
             strncpy(procs[n].pid, pid, sizeof(procs[n].pid) - 1);
             procs[n].pid[sizeof(procs[n].pid) - 1] = '\0';
             procs[n].arrival  = arr;
             procs[n].burst    = burst;
+            procs[n].io_burst = io;
             procs[n].priority = prio;
+            n++;
+        } else if (fields == 4) {
+            /* backward compatible: 4 fields = PID Arrival CPU Priority, no IO */
+            strncpy(procs[n].pid, pid, sizeof(procs[n].pid) - 1);
+            procs[n].pid[sizeof(procs[n].pid) - 1] = '\0';
+            procs[n].arrival  = arr;
+            procs[n].burst    = burst;
+            procs[n].io_burst = 0;
+            procs[n].priority = io;  /* 4th field is priority in old format */
             n++;
         }
     }
