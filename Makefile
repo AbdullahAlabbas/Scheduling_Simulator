@@ -7,6 +7,7 @@ SRCS    = main.c \
           src/core/globals.c \
           src/core/simulation.c \
           src/core/event_engine.c \
+          src/core/multicore.c \
           src/input/input.c \
           src/schedulers/fcfs.c \
           src/schedulers/sjf.c \
@@ -14,6 +15,7 @@ SRCS    = main.c \
           src/schedulers/priority.c \
           src/schedulers/priority_preemptive.c \
           src/schedulers/mlfq.c \
+          src/schedulers/multicore_schedulers.c \
           src/metrics/metrics.c \
           src/output/output.c \
           src/output/csv.c

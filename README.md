@@ -244,6 +244,119 @@ For each algorithm the simulator prints:
 
 ---
 
+## Multi-Core Scheduling
+
+The simulator supports symmetric multi-processing with up to 8 cores via the `--cores=N` flag.
+
+### CLI flag
+
+```bash
+--cores=N    # Number of CPU cores (default: 1, max: 8)
+```
+
+When `N=1` (the default), behaviour is identical to the existing single-core schedulers — no code paths are changed.
+
+### How it works
+
+When `--cores=N` is specified with `N > 1`, the simulator uses an event-driven multi-core engine (`src/core/multicore.c`) with a **global shared ready queue**:
+
+- All `N` cores draw from one common ready queue.
+- On each dispatch event the scheduler picks the best eligible process (one that is in the ready queue and not already running on another core) and assigns it to the first idle core.
+- Cores operate independently but share the process table; a process can only run on one core at a time.
+- Context-switch overhead is applied per-core whenever that core switches to a different process.
+- Each core records its own Gantt chart row (`mc_gantt[core_id][]`).
+
+### Supported algorithms
+
+| Algorithm | Multi-core support |
+|---|---|
+| FCFS | Yes (`mc_fcfs`) |
+| SJF | Yes (`mc_sjf`) |
+| Round Robin | Yes (`mc_round_robin`) |
+| Priority | Yes (`mc_priority`) |
+| Priority (Preemptive) | Single-core only |
+| MLFQ | Single-core only |
+
+### Example commands
+
+```bash
+# 2-core FCFS
+./scheduler --algo=FCFS --cores=2 --input=workload.txt
+
+# 2-core Round Robin with quantum override
+./scheduler --algo=RR --cores=2 --quantum=3 --input=workload.txt
+
+# Run all multi-core algorithms
+./scheduler --algo=ALL --cores=2 --input=workload2.txt
+
+# 4-core SJF
+./scheduler --algo=SJF --cores=4 --input=workload2.txt
+```
+
+### Multi-core output
+
+One Gantt chart row is printed per core, followed by the standard per-process table and summary statistics.  CPU utilisation is computed as:
+
+```
+CPU Utilization = (total busy time across all cores) / (total_time × num_cores) × 100
+```
+
+---
+
+## Demo Script
+
+Run these commands in order to demonstrate every feature.
+
+### 1. Show the input format
+```bash
+cat workload.txt
+```
+
+### 2. Run all algorithms on the mixed workload
+```bash
+./scheduler --algo=ALL --input=workload.txt
+```
+
+### 3. Compare across all 3 workloads
+```bash
+./scheduler --algo=ALL --input=workload2.txt
+./scheduler --algo=ALL --input=workload3.txt
+```
+
+### 4. Run individual algorithms with CLI flags
+```bash
+./scheduler --algo=FCFS --input=workload.txt
+./scheduler --algo=SJF --input=workload.txt
+./scheduler --algo=RR --quantum=2 --input=workload.txt
+./scheduler --algo=PRIORITY --input=workload.txt
+./scheduler --algo=PRIORITY_P --input=workload.txt
+./scheduler --algo=MLFQ --input=workload.txt
+```
+
+### 5. Show I/O bursts (event-driven engine)
+```bash
+./scheduler --algo=FCFS --input=workload3.txt
+```
+
+### 6. Show multi-core scheduling
+```bash
+./scheduler --algo=ALL --cores=2 --input=workload.txt
+```
+
+### 7. Show CSV export
+```bash
+./scheduler --algo=ALL --input=workload.txt --csv=results.csv
+cat results.csv
+```
+
+### 8. Show project structure
+```bash
+ls include/
+ls src/schedulers/
+```
+
+---
+
 ## Constraints and Assumptions
 
 - Malformed input lines are silently skipped.
