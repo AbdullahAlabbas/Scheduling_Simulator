@@ -1,6 +1,6 @@
 # CPU Scheduling Simulator
 
-**ICS 433 – Operating Systems | Project Phase 2 | Group 4**
+**ICS 433 – Operating Systems | Final Project | Group 4**
 
 A CPU scheduling simulator written in C that reads a workload file and simulates six classic scheduling algorithms. For each algorithm it produces an ASCII Gantt chart, a per-process metrics table, and a summary of overall performance statistics.
 
